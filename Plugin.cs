@@ -13,7 +13,7 @@ namespace GTFO_2017OldHUD
     {
         public const string PluginGuid = "com.gtfo.oldhud2017";
         public const string PluginName = "GTFO 2017HUD";
-        public const string PluginVersion = "1.0.1";
+        public const string PluginVersion = "1.0.2";
 
         internal static ManualLogSource Logger;
         internal static Harmony HarmonyInstance;

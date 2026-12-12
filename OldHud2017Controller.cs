@@ -47,6 +47,7 @@ namespace GTFO_2017OldHUD
         public bool IsLocal;
         public float DistSq;
         public bool IsFiring;
+        public bool HasTarget;
     }
 
     internal sealed class CachedMateInfo
@@ -96,7 +97,6 @@ namespace GTFO_2017OldHUD
         public Image Backplate;
         public TextMeshProUGUI AmmoTxt;
         public string LastAmmoStr = string.Empty;
-        public bool LastEmpty;
         public float LastFade = -1f;
     }
 
@@ -921,16 +921,22 @@ namespace GTFO_2017OldHUD
             sRect.anchorMin = new Vector2(1f, 1f);
             sRect.anchorMax = new Vector2(1f, 1f);
             sRect.pivot = new Vector2(1f, 1f);
-            sRect.anchoredPosition = new Vector2(0f, -264f);
-            sRect.sizeDelta = new Vector2(310f, 80f);
+            sRect.anchoredPosition = new Vector2(0f, -260f);
+            sRect.sizeDelta = new Vector2(328f, 88f);
+
+            // Authentic 2017 1:06-1:09 subtle dark smoked glass panel behind SENTRY GUN STATUS
+            var sBg = _sentryPanelObj.AddComponent<Image>();
+            sBg.sprite = ProceduralSprites.SolidWhite;
+            sBg.color = new Color(0.04f, 0.06f, 0.08f, 0.40f);
+            sBg.raycastTarget = false;
 
             _sentryTitleTxt = CreateTMP("SentryTitle", sRect, "SENTRY GUN STATUS", 17f, FontStyles.Normal, TextAlignmentOptions.Right, ColHudSoft);
             _sentryTitleTxt.characterSpacing = 1.8f;
             _sentryTitleTxt.rectTransform.anchorMin = new Vector2(0f, 1f);
             _sentryTitleTxt.rectTransform.anchorMax = new Vector2(1f, 1f);
             _sentryTitleTxt.rectTransform.pivot = new Vector2(1f, 1f);
-            _sentryTitleTxt.rectTransform.anchoredPosition = new Vector2(0f, 0f);
-            _sentryTitleTxt.rectTransform.sizeDelta = new Vector2(0f, 24f);
+            _sentryTitleTxt.rectTransform.anchoredPosition = new Vector2(-12f, -6f);
+            _sentryTitleTxt.rectTransform.sizeDelta = new Vector2(-16f, 24f);
             _sentryTitleTxt.rectTransform.localScale = new Vector3(1.08f, 1f, 1f);
             _lastSentryTitleTxt = _sentryTitleTxt.text;
 
@@ -940,8 +946,8 @@ namespace GTFO_2017OldHUD
             _sentryStatusTxt.rectTransform.anchorMin = new Vector2(0f, 1f);
             _sentryStatusTxt.rectTransform.anchorMax = new Vector2(1f, 1f);
             _sentryStatusTxt.rectTransform.pivot = new Vector2(1f, 1f);
-            _sentryStatusTxt.rectTransform.anchoredPosition = new Vector2(0f, -24f);
-            _sentryStatusTxt.rectTransform.sizeDelta = new Vector2(0f, 24f);
+            _sentryStatusTxt.rectTransform.anchoredPosition = new Vector2(-12f, -31f);
+            _sentryStatusTxt.rectTransform.sizeDelta = new Vector2(-16f, 24f);
             _sentryStatusTxt.rectTransform.localScale = new Vector3(1.08f, 1f, 1f);
             _lastSentryStatusTxt = _sentryStatusTxt.text;
 
@@ -950,8 +956,8 @@ namespace GTFO_2017OldHUD
             _sentryAmmoTxt.rectTransform.anchorMin = new Vector2(0f, 1f);
             _sentryAmmoTxt.rectTransform.anchorMax = new Vector2(1f, 1f);
             _sentryAmmoTxt.rectTransform.pivot = new Vector2(1f, 1f);
-            _sentryAmmoTxt.rectTransform.anchoredPosition = new Vector2(0f, -48f);
-            _sentryAmmoTxt.rectTransform.sizeDelta = new Vector2(0f, 24f);
+            _sentryAmmoTxt.rectTransform.anchoredPosition = new Vector2(-12f, -56f);
+            _sentryAmmoTxt.rectTransform.sizeDelta = new Vector2(-16f, 24f);
             _sentryAmmoTxt.rectTransform.localScale = new Vector3(1.08f, 1f, 1f);
             _lastSentryAmmoTxt = _sentryAmmoTxt.text;
 
@@ -1291,6 +1297,7 @@ namespace GTFO_2017OldHUD
                 }
                 if (_interactPromptObj != null && _interactPromptObj.activeSelf)
                     _interactPromptObj.SetActive(false);
+                RestoreAll3DSentryScreens();
                 _cachedWorldCam = null;
                 _hasLastCamAngles = false;
                 return;
@@ -2284,14 +2291,21 @@ namespace GTFO_2017OldHUD
 
                 float dSq = (sg.transform.position - playerPos).sqrMagnitude;
                 bool firing = false;
-                try { firing = sg.m_isFiring || (sg.m_detection != null && sg.m_detection.HasTarget); } catch { }
+                bool hasTarget = false;
+                try
+                {
+                    firing = sg.m_isFiring;
+                    hasTarget = firing || (sg.m_detection != null && sg.m_detection.HasTarget);
+                }
+                catch { }
                 _liveSentriesBuf.Add(new LiveSentryInfo
                 {
                     Sg = sg,
                     Entry = entry,
                     IsLocal = isLocal,
                     DistSq = dSq,
-                    IsFiring = firing
+                    IsFiring = firing,
+                    HasTarget = hasTarget
                 });
             }
 
@@ -2303,12 +2317,12 @@ namespace GTFO_2017OldHUD
             if (_sentryPanelObj.activeSelf != anyActive)
                 _sentryPanelObj.SetActive(anyActive);
 
+            // Always keep legacy floating Canvas holo pool hidden (replaced by TRUE 3D physical SentryGunScreen!)
+            for (int i = 0; i < MaxWorldSentries; i++)
+                if (_sentryHoloPool[i].Root.activeSelf) _sentryHoloPool[i].Root.SetActive(false);
+
             if (!anyActive)
-            {
-                for (int i = 0; i < MaxWorldSentries; i++)
-                    if (_sentryHoloPool[i].Root.activeSelf) _sentryHoloPool[i].Root.SetActive(false);
                 return;
-            }
 
             int primaryIdx = 0;
             for (int i = 1; i < liveCount; i++)
@@ -2318,6 +2332,7 @@ namespace GTFO_2017OldHUD
                 bool better = false;
                 if (cur.IsLocal != best.IsLocal) better = cur.IsLocal;
                 else if (cur.IsFiring != best.IsFiring) better = cur.IsFiring;
+                else if (cur.HasTarget != best.HasTarget) better = cur.HasTarget;
                 else better = cur.DistSq < best.DistSq;
                 if (better) primaryIdx = i;
             }
@@ -2326,111 +2341,154 @@ namespace GTFO_2017OldHUD
             var primary = primaryInfo.Sg;
             int primaryBullets = GetExactSentryBulletsCached(primaryInfo.Entry);
             bool primaryEmpty = primaryBullets <= 0 || primary.m_ammoDepleatedWarning;
-            bool primaryTarget = !primaryEmpty && primaryInfo.IsFiring;
+            bool primaryFiring = !primaryEmpty && primaryInfo.IsFiring;
+            bool primaryTarget = !primaryEmpty && !primaryFiring && primaryInfo.HasTarget;
 
             string titleStr = liveCount > 1
                 ? $"SENTRY GUN STATUS [{liveCount} ACTIVE]"
                 : "SENTRY GUN STATUS";
             SetTextIfChanged(_sentryTitleTxt, ref _lastSentryTitleTxt, titleStr);
 
+            // All 4 exact 2017 trailer statuses (1:04.8 yellow, 1:06.0 orange, 1:07.5 red firing, 1:12 crimson empty!)
             string statusStr = primaryEmpty
                 ? "STATUS: <color=#EE3328>Out of ammo</color>"
-                : primaryTarget
-                    ? "STATUS: <color=#EB7A28>Target Aquired</color>"
-                    : "STATUS: <color=#EBE034>Scanning for target</color>";
+                : primaryFiring
+                    ? "STATUS: <color=#F23828>Firing at target</color>"
+                    : primaryTarget
+                        ? "STATUS: <color=#EB7A28>Target Aquired</color>"
+                        : "STATUS: <color=#EBE034>Scanning for target</color>";
             SetTextIfChanged(_sentryStatusTxt, ref _lastSentryStatusTxt, statusStr);
 
             string ammoStr = $"AMMUNITION: {primaryBullets}";
             SetTextIfChanged(_sentryAmmoTxt, ref _lastSentryAmmoTxt, ammoStr);
 
-            bool show3D = Plugin.CfgShowWorldSentryAmmo.Value && worldCam != null;
-            int usedPool = 0;
-
-            if (show3D)
+            // TRUE 3D World-Space 2017 Turret Screen: directly styles each Sentry Gun's physical
+            // SentryGunScreen.m_ammoText into the clean oversized glowing white 2017 readout (1:02.6 look!)
+            // with ZERO floating HDR fog box and native GPU 3D depth-buffer wall occlusion!
+            bool style3DScreen = Plugin.CfgShowWorldSentryAmmo.Value;
+            for (int i = 0; i < liveCount; i++)
             {
-                Vector3 camPos = worldCam.transform.position;
-                float now = Time.unscaledTime;
+                var info = _liveSentriesBuf[i];
+                int bullets = GetExactSentryBulletsCached(info.Entry);
+                bool isEmpty = bullets <= 0 || info.Sg.m_ammoDepleatedWarning;
+                ApplyOrRestore3DSentryScreen(info.Entry, style3DScreen, bullets, isEmpty);
+            }
+        }
 
-                for (int i = 0; i < liveCount && usedPool < MaxWorldSentries; i++)
+        private static void RestoreAll3DSentryScreens()
+        {
+            if (HudDataBridge.ActiveSentries.Count == 0) return;
+            foreach (var kv in HudDataBridge.ActiveSentries)
+            {
+                var entry = kv.Value;
+                if (entry != null && entry.ScreenStyled2017)
+                    ApplyOrRestore3DSentryScreen(entry, false, 0, false);
+            }
+        }
+
+        private static void ApplyOrRestore3DSentryScreen(HudDataBridge.TrackedSentry entry, bool enable2017, int bullets, bool isEmpty)
+        {
+            var sg = entry?.Instance;
+            if (sg == null) return;
+            try
+            {
+                var screen = sg.m_screen?.TryCast<SentryGunScreen>();
+                var tmp = screen?.m_ammoText;
+                if (tmp == null) return;
+
+                if (!entry.ScreenCapturedOrig)
                 {
-                    var info = _liveSentriesBuf[i];
-                    var sg = info.Sg;
-                    var entry = info.Entry;
+                    entry.ScreenCapturedOrig = true;
+                    entry.OrigLocalPos = tmp.transform.localPosition;
+                    entry.OrigLocalScale = tmp.transform.localScale;
+                    entry.OrigFontSize = tmp.fontSize;
+                    entry.OrigCharSpacing = tmp.characterSpacing;
+                    entry.OrigAlignment = tmp.alignment;
+                    entry.OrigFontStyle = tmp.fontStyle;
+                }
 
-                    Vector3 headPos = sg.transform.position + Vector3.up * 0.76f;
-                    Vector3 vp = worldCam.WorldToViewportPoint(headPos);
-                    float distSq = (camPos - headPos).sqrMagnitude;
-
-                    bool onScreen = vp.z > 0.35f && distSq < 676f
-                        && vp.x > 0.03f && vp.x < 0.97f && vp.y > 0.04f && vp.y < 0.96f;
-                    if (!onScreen) continue;
-
-                    float dist = Mathf.Sqrt(distSq);
-
-                    if (now >= entry.NextOcclusionCheckTime)
+                if (enable2017)
+                {
+                    if (!entry.ScreenStyled2017)
                     {
-                        entry.NextOcclusionCheckTime = now + 0.12f;
-                        bool occluded = false;
-                        try
+                        entry.ScreenStyled2017 = true;
+                        tmp.enableAutoSizing = false;
+                        tmp.enableWordWrapping = false;
+                        tmp.overflowMode = TextOverflowModes.Overflow;
+                        tmp.alignment = TextAlignmentOptions.Center;
+                        tmp.fontStyle = FontStyles.Bold;
+                        tmp.fontSize = Mathf.Max(entry.OrigFontSize * 1.72f, 0.05f);
+                        tmp.characterSpacing = 5.0f;
+                        tmp.transform.localScale = new Vector3(entry.OrigLocalScale.x * 1.10f, entry.OrigLocalScale.y, entry.OrigLocalScale.z);
+
+                        // World-space scale-invariant offsets so this works identically regardless of turret prefab lossyScale!
+                        float parentScaleZ = tmp.transform.parent != null
+                            ? Mathf.Max(0.0001f, Mathf.Abs(tmp.transform.parent.lossyScale.z))
+                            : 1f;
+                        // Nudge 5mm forward toward the viewer off the vanilla LCD screen face
+                        tmp.transform.localPosition = entry.OrigLocalPos - (tmp.transform.localRotation * Vector3.forward) * (0.005f / parentScaleZ);
+
+                        float scaleX = Mathf.Max(0.0001f, Mathf.Abs(tmp.transform.lossyScale.x));
+                        float scaleY = Mathf.Max(0.0001f, Mathf.Abs(tmp.transform.lossyScale.y));
+                        float scaleZ = Mathf.Max(0.0001f, Mathf.Abs(tmp.transform.lossyScale.z));
+
+                        // Create clean matte charcoal-gunmetal 3D screen plate 1.5mm behind the white digits (exact 1:02.6 look!)
+                        if (entry.BackingPlateObj == null || entry.BackingPlateObj.WasCollected)
                         {
-                            if (dist > 0.8f)
-                            {
-                                Vector3 dirToTurret = (headPos - camPos) / dist;
-                                Vector3 checkEnd = headPos - dirToTurret * 0.25f;
-                                occluded = Physics.Linecast(camPos, checkEnd, LayerManager.MASK_WORLD);
-                            }
+                            var plate = new GameObject("OldHUD2017_SentryScreenPlate");
+                            plate.layer = tmp.gameObject.layer;
+                            plate.transform.SetParent(tmp.transform, false);
+                            plate.transform.localPosition = new Vector3(0f, 0f, 0.0015f / scaleZ);
+                            plate.transform.localRotation = Quaternion.identity;
+
+                            var sr = plate.AddComponent<SpriteRenderer>();
+                            sr.sprite = ProceduralSprites.SolidWhite;
+                            sr.color = new Color(0.024f, 0.028f, 0.032f, 0.98f);
+                            sr.sortingOrder = -1;
+
+                            // Size plate cleanly in world meters (~13.5cm x 8.8cm) to cover the physical turret LCD behind the white digits
+                            var rect = tmp.rectTransform.rect;
+                            float sprW = Mathf.Max(0.001f, sr.sprite.bounds.size.x);
+                            float sprH = Mathf.Max(0.001f, sr.sprite.bounds.size.y);
+                            float desiredWorldW = Mathf.Max(0.135f, Mathf.Abs(rect.width) * scaleX * 1.40f);
+                            float desiredWorldH = Mathf.Max(0.088f, Mathf.Abs(rect.height) * scaleY * 1.40f);
+                            plate.transform.localScale = new Vector3(
+                                (desiredWorldW / scaleX) / sprW,
+                                (desiredWorldH / scaleY) / sprH,
+                                1f);
+                            entry.BackingPlateObj = plate;
                         }
-                        catch { }
-                        entry.CachedOccluded = occluded;
+                        else if (!entry.BackingPlateObj.activeSelf)
+                        {
+                            entry.BackingPlateObj.SetActive(true);
+                        }
                     }
-                    if (entry.CachedOccluded) continue;
 
-                    int bullets = GetExactSentryBulletsCached(entry);
-                    bool isEmpty = bullets <= 0 || sg.m_ammoDepleatedWarning;
+                    // Keep text strictly clean 2017 white integer (no multi-line % clutter) & crisp glowing white (red when empty!)
+                    string wantText = bullets.ToString();
+                    if (!string.Equals(tmp.text, wantText, StringComparison.Ordinal))
+                        tmp.text = wantText;
 
-                    var slot = _sentryHoloPool[usedPool++];
-                    if (!slot.Root.activeSelf) slot.Root.SetActive(true);
-
-                    slot.Rect.anchoredPosition = new Vector2(
-                        (vp.x - 0.5f) * 1920f,
-                        (vp.y - 0.5f) * 1080f);
-
-                    float scale = Mathf.Clamp(3.15f / Mathf.Max(1.1f, dist), 0.44f, 1.85f);
-                    slot.Rect.localScale = new Vector3(scale, scale, 1f);
-
-                    Vector3 turretBack = -sg.transform.forward;
-                    Vector3 toCam = (camPos - headPos) / Mathf.Max(0.01f, dist);
-                    Vector3 flatBack = new Vector3(turretBack.x, 0f, turretBack.z);
-                    if (flatBack.sqrMagnitude > 0.0001f) flatBack.Normalize();
-                    Vector3 flatToCam = new Vector3(toCam.x, 0f, toCam.z);
-                    if (flatToCam.sqrMagnitude > 0.0001f) flatToCam.Normalize();
-                    float signedYaw = Vector3.SignedAngle(flatToCam, flatBack, Vector3.up);
-                    float yawTilt = Mathf.Clamp(signedYaw * 0.52f, -42f, 42f);
-                    float pitchTilt = Mathf.Clamp((camPos.y - headPos.y) * 9f, -18f, 18f);
-                    slot.Rect.localEulerAngles = new Vector3(pitchTilt, yawTilt, 0f);
-
-                    SetTextIfChanged(slot.AmmoTxt, ref slot.LastAmmoStr, bullets.ToString());
-
-                    float distFade = Mathf.Clamp01(1.15f - dist / 28f);
-                    if (isEmpty != slot.LastEmpty || Mathf.Abs(distFade - slot.LastFade) > 0.04f)
-                    {
-                        slot.LastEmpty = isEmpty;
-                        slot.LastFade = distFade;
-                        slot.Backplate.color = isEmpty
-                            ? new Color(0.98f, 0.24f, 0.16f, 0.22f * distFade)
-                            : new Color(0.75f, 0.92f, 1f, 0.16f * distFade);
-                        slot.AmmoTxt.color = isEmpty
-                            ? new Color(0.98f, 0.24f, 0.18f, 0.96f * distFade)
-                            : new Color(0.97f, 0.99f, 1f, 0.96f * distFade);
-                    }
+                    Color wantCol = isEmpty
+                        ? new Color(1.0f, 0.22f, 0.16f, 1.0f)
+                        : new Color(0.96f, 0.99f, 1.0f, 1.0f);
+                    if (Mathf.Abs(tmp.color.r - wantCol.r) > 0.02f || Mathf.Abs(tmp.color.g - wantCol.g) > 0.02f || Mathf.Abs(tmp.color.b - wantCol.b) > 0.02f)
+                        tmp.color = wantCol;
+                }
+                else if (entry.ScreenStyled2017)
+                {
+                    entry.ScreenStyled2017 = false;
+                    tmp.transform.localPosition = entry.OrigLocalPos;
+                    tmp.transform.localScale = entry.OrigLocalScale;
+                    tmp.fontSize = entry.OrigFontSize;
+                    tmp.characterSpacing = entry.OrigCharSpacing;
+                    tmp.alignment = entry.OrigAlignment;
+                    tmp.fontStyle = entry.OrigFontStyle;
+                    if (entry.BackingPlateObj != null && !entry.BackingPlateObj.WasCollected)
+                        entry.BackingPlateObj.SetActive(false);
                 }
             }
-
-            for (int j = usedPool; j < MaxWorldSentries; j++)
-            {
-                if (_sentryHoloPool[j].Root.activeSelf)
-                    _sentryHoloPool[j].Root.SetActive(false);
-            }
+            catch { }
         }
 
         private void UpdateSquadCards(PlayerAgent localPlayer)

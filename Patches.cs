@@ -17,11 +17,20 @@ namespace GTFO_2017OldHUD
         {
             public SentryGunInstance Instance;
             public bool IsLocal;
-            public bool CachedOccluded;
-            public float NextOcclusionCheckTime;
             public float LastAmmoFloat = -1f;
             public int CachedBullets = -1;
             public float NextScreenReadTime;
+
+            // True 3D World-Space 2017 Turret Screen state (directly on SentryGunScreen.m_ammoText!)
+            public bool ScreenCapturedOrig;
+            public bool ScreenStyled2017;
+            public Vector3 OrigLocalPos;
+            public Vector3 OrigLocalScale;
+            public float OrigFontSize;
+            public float OrigCharSpacing;
+            public TMPro.TextAlignmentOptions OrigAlignment;
+            public TMPro.FontStyles OrigFontStyle;
+            public GameObject BackingPlateObj;
         }
 
         public static Vector3 MovementSway = Vector3.zero;
