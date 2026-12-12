@@ -1,7 +1,5 @@
 # GTFO 2017HUD (`GTFO_2017HUD`)
 
-
-
 > **Official Website & Direct `.zip` Downloads:** https://gtfomod-ctyg.soulnotes.workers.dev
 
 Faithfully restores the iconic curved-visor prototype HUD from the **GTFO World Premiere Gameplay Trailer (The Game Awards 2017)** directly inside GTFO as a lightweight, zero-lag client-side BepInEx 6 (IL2CPP) mod.
@@ -17,7 +15,7 @@ Faithfully restores the iconic curved-visor prototype HUD from the **GTFO World 
 ![Combat, Split-Crimson Squad Diamonds & Auto-Fade Loadout](https://raw.githubusercontent.com/TABOOPIRE/GTFO_2017HUD/main/screenshots/04_combat.jpg)
 
 ## Features
-- **True 3D Curved Helmet Visor Camera (FrameGen-Safe)**: Dedicated Forward non-MSAA perspective camera on isolated Layer 31 for genuine 3D visor curvature & foreshortening (compatible with DLSS / FSR / XeSS / ForgeFrameGen, plus instant live `F10` toggle to 2D overlay).
+- **True 3D Curved Helmet Visor Camera (FrameGen-Safe)**: Dedicated Forward non-MSAA perspective camera on isolated Layer 31 for genuine 3D visor curvature & foreshortening (compatible with DLSS / FSR / ForgeFrameGen, plus instant live `F10` toggle to 2D overlay).
 - **Top-Left Warden Objective Panel**: Crisp 2017 scanline header with real-time underground depth (`FT`), mission title, and amber Zone/Item highlights.
 - **Top-Center Symmetrical Health Bar & Backlit `WARNING` Lamp**: Dual-segment glowing health bar on a hairline rail that shrinks into crimson dashes and activates a backlit flashing red-orange diagonal-striped `WARNING` annunciator lamp at <=25% HP (HDR-safe tight glow).
 - **Top-Right Circular Tactical Compass**: Smooth rotating `N/E/S/W` compass showing both your heading and all 3 teammates' live look-direction cones in squad colors.
