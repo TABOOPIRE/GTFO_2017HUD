@@ -94,10 +94,17 @@ namespace GTFO_2017OldHUD
     {
         public GameObject Root;
         public RectTransform Rect;
-        public Image Backplate;
+        public CanvasGroup Group;
         public TextMeshProUGUI AmmoTxt;
+        public TextMeshProUGUI ShadowTxt;
+        public TextMeshProUGUI EchoTxt;
+        public Image BarFillImg;
+        public Image TetherImg;
+        public readonly Image[] Brackets = new Image[8];
         public string LastAmmoStr = string.Empty;
-        public float LastFade = -1f;
+        public int LastStatusState = -1;
+        public float LastAmmoRel = -1f;
+        public float LastAlpha = -1f;
     }
 
     internal sealed class FixedLoadoutSlotUI
@@ -182,7 +189,7 @@ namespace GTFO_2017OldHUD
         // Feature 2: 2017 Minimal Floating Teammate Nameplates
         private readonly NameplateUI[] _nameplates = new NameplateUI[3];
 
-        // 3D-Tilted, Wall-Occluded, Distance-Scaled Sentry Holographic Counters (Pool of 8)
+        // Crisp Zero-Blur 3D Dual-Plane Holographic Sentry Displays (rendered via post-process-free 3D _visorCam, Pool of 8)
         private readonly Sentry3DHoloUI[] _sentryHoloPool = new Sentry3DHoloUI[MaxWorldSentries];
 
         // Top-Left: Warden Objective (own sub-canvas)
@@ -466,7 +473,7 @@ namespace GTFO_2017OldHUD
             SetLayerRecursive(canvasObj, VisorLayer);
             ApplyRenderModeAndCurvature();
 
-            Plugin.Logger.LogInfo("GTFO 2017HUD v1.0.1 (Reliable Zero-Lag Sentry Tracking + Full 2017 Prototype HUD) built successfully.");
+            Plugin.Logger.LogInfo("GTFO 2017HUD v1.0.2 (Zero-Blur 3D Dual-Plane Sentry Holograms + Localized Status + Full 2017 Prototype HUD) built successfully.");
         }
 
         // =====================================================================
@@ -627,7 +634,10 @@ namespace GTFO_2017OldHUD
         }
 
         // =====================================================================
-        // 3D PERSPECTIVE, WALL-OCCLUDED SENTRY HOLOGRAPHIC COUNTERS (POOL OF 8)
+        // ZERO-BLUR 3D DUAL-PLANE HOLOGRAPHIC SENTRY DISPLAYS (POOL OF 8)
+        // Rendered via post-process-free 3D _visorCam -> 100% immune to GTFO
+        // Motion Blur, TAA ghosting, FrameGen smear & HDR bloom while keeping
+        // true 3D perspective tilt, dual-plane Z parallax & wall occlusion!
         // =====================================================================
         private void BuildSentryHoloPool(Transform parent)
         {
@@ -637,33 +647,114 @@ namespace GTFO_2017OldHUD
                 var rt = go.GetComponent<RectTransform>();
                 rt.anchorMin = new Vector2(0.5f, 0.5f);
                 rt.anchorMax = new Vector2(0.5f, 0.5f);
-                rt.sizeDelta = new Vector2(130f, 64f);
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.sizeDelta = new Vector2(150f, 74f);
 
-                var glowObj = CreateUIObject("SoftHoloGlow", rt);
-                var gRt = glowObj.GetComponent<RectTransform>();
-                gRt.anchorMin = new Vector2(0.5f, 0.5f);
-                gRt.anchorMax = new Vector2(0.5f, 0.5f);
-                gRt.sizeDelta = new Vector2(140f, 76f);
-                var glowImg = glowObj.AddComponent<Image>();
-                glowImg.sprite = ProceduralSprites.HealthGlow;
-                glowImg.color = new Color(0.75f, 0.92f, 1f, 0.16f);
-                glowImg.raycastTarget = false;
+                var cg = go.AddComponent<CanvasGroup>();
+                cg.alpha = 1f;
+                cg.interactable = false;
+                cg.blocksRaycasts = false;
 
-                var txt = CreateTMP("Ammo3D", rt, "350", 38f, FontStyles.Bold, TextAlignmentOptions.Center, new Color(0.97f, 0.99f, 1f, 0.96f));
-                txt.characterSpacing = 5f;
-                txt.rectTransform.localScale = new Vector3(1.14f, 1f, 1f);
-                StretchFull(txt.gameObject);
-
-                go.SetActive(false);
-                _sentryHoloPool[i] = new Sentry3DHoloUI
+                var ui = new Sentry3DHoloUI
                 {
                     Root = go,
                     Rect = rt,
-                    Backplate = glowImg,
-                    AmmoTxt = txt,
+                    Group = cg,
                     LastAmmoStr = "350"
                 };
+
+                // 1) REAR 3D DEPTH PLANE (z = +26 UI units behind -> true 3D perspective parallax in _visorCam!)
+                var rearPlane = CreateUIObject("RearDepthPlane", rt);
+                StretchFull(rearPlane);
+                var rearRt = rearPlane.GetComponent<RectTransform>();
+                rearRt.localPosition = new Vector3(0f, 0f, 26f);
+
+                var echoTxt = CreateTMP("AmmoEcho3D", rearRt, "350", 46f, FontStyles.Normal, TextAlignmentOptions.Center, new Color(0.50f, 0.82f, 1.0f, 0.24f));
+                echoTxt.characterSpacing = 6.5f;
+                var echoRt = echoTxt.rectTransform;
+                echoRt.anchorMin = new Vector2(0f, 0.22f);
+                echoRt.anchorMax = new Vector2(1f, 1f);
+                echoRt.offsetMin = Vector2.zero;
+                echoRt.offsetMax = Vector2.zero;
+                echoRt.localScale = new Vector3(1.10f, 1f, 1f);
+                ui.EchoTxt = echoTxt;
+
+                // Delicate razor-thin 3D tactical corner brackets (ZERO solid box / ZERO PowerPoint frame!)
+                Color brCol = new Color(0.80f, 0.92f, 0.98f, 0.42f);
+                ui.Brackets[0] = CreateWorldLine(rearRt, "TL_H", new Vector2(-54f, 29f), new Vector2(12f, 1.6f), brCol);
+                ui.Brackets[1] = CreateWorldLine(rearRt, "TL_V", new Vector2(-59f, 24f), new Vector2(1.6f, 12f), brCol);
+                ui.Brackets[2] = CreateWorldLine(rearRt, "TR_H", new Vector2(54f, 29f), new Vector2(12f, 1.6f), brCol);
+                ui.Brackets[3] = CreateWorldLine(rearRt, "TR_V", new Vector2(59f, 24f), new Vector2(1.6f, 12f), brCol);
+                ui.Brackets[4] = CreateWorldLine(rearRt, "BL_H", new Vector2(-54f, -15f), new Vector2(12f, 1.6f), brCol);
+                ui.Brackets[5] = CreateWorldLine(rearRt, "BL_V", new Vector2(-59f, -10f), new Vector2(1.6f, 12f), brCol);
+                ui.Brackets[6] = CreateWorldLine(rearRt, "BR_H", new Vector2(54f, -15f), new Vector2(12f, 1.6f), brCol);
+                ui.Brackets[7] = CreateWorldLine(rearRt, "BR_V", new Vector2(59f, -10f), new Vector2(1.6f, 12f), brCol);
+
+                // 2) MID 3D DEPTH PLANE (z = +10 UI units): razor-thin live ammo bar + downward tether tick
+                var midPlane = CreateUIObject("MidDepthPlane", rt);
+                StretchFull(midPlane);
+                var midRt = midPlane.GetComponent<RectTransform>();
+                midRt.localPosition = new Vector3(0f, 0f, 10f);
+
+                CreateWorldLine(midRt, "AmmoTrack", new Vector2(0f, -18f), new Vector2(96f, 2.4f), new Color(0.82f, 0.90f, 0.96f, 0.22f));
+                var fillObj = CreateUIObject("AmmoFill", midRt);
+                var fillRt = fillObj.GetComponent<RectTransform>();
+                fillRt.anchorMin = new Vector2(0.5f, 0.5f);
+                fillRt.anchorMax = new Vector2(0.5f, 0.5f);
+                fillRt.anchoredPosition = new Vector2(0f, -18f);
+                fillRt.sizeDelta = new Vector2(96f, 2.4f);
+                var fillImg = fillObj.AddComponent<Image>();
+                fillImg.sprite = ProceduralSprites.SolidWhite;
+                fillImg.type = Image.Type.Filled;
+                fillImg.fillMethod = Image.FillMethod.Horizontal;
+                fillImg.fillOrigin = (int)Image.OriginHorizontal.Left;
+                fillImg.fillAmount = 1f;
+                fillImg.color = new Color(0.92f, 0.90f, 0.36f, 0.90f);
+                fillImg.raycastTarget = false;
+                ui.BarFillImg = fillImg;
+
+                ui.TetherImg = CreateWorldLine(midRt, "TetherTick", new Vector2(0f, -28f), new Vector2(1.8f, 12f), new Color(0.84f, 0.94f, 1.0f, 0.44f));
+
+                // 3) FRONT CRISP 2017 LED PLANE (z = 0): crisp shadow (z = +3) + razor-sharp pure white 2017 digits
+                var shadowTxt = CreateTMP("AmmoShadow3D", rt, "350", 46f, FontStyles.Normal, TextAlignmentOptions.Center, new Color(0.01f, 0.015f, 0.02f, 0.80f));
+                shadowTxt.characterSpacing = 6.5f;
+                var shRt = shadowTxt.rectTransform;
+                shRt.anchorMin = new Vector2(0f, 0.22f);
+                shRt.anchorMax = new Vector2(1f, 1f);
+                shRt.offsetMin = new Vector2(1.8f, -1.8f);
+                shRt.offsetMax = new Vector2(1.8f, -1.8f);
+                shRt.localPosition = new Vector3(shRt.localPosition.x, shRt.localPosition.y, 3f);
+                shRt.localScale = new Vector3(1.10f, 1f, 1f);
+                ui.ShadowTxt = shadowTxt;
+
+                var txt = CreateTMP("AmmoFront3D", rt, "350", 46f, FontStyles.Normal, TextAlignmentOptions.Center, new Color(0.95f, 0.99f, 1.0f, 0.98f));
+                txt.characterSpacing = 6.5f;
+                var tRt = txt.rectTransform;
+                tRt.anchorMin = new Vector2(0f, 0.22f);
+                tRt.anchorMax = new Vector2(1f, 1f);
+                tRt.offsetMin = Vector2.zero;
+                tRt.offsetMax = Vector2.zero;
+                tRt.localScale = new Vector3(1.10f, 1f, 1f);
+                ui.AmmoTxt = txt;
+
+                go.SetActive(false);
+                _sentryHoloPool[i] = ui;
             }
+        }
+
+        private static Image CreateWorldLine(RectTransform parent, string name, Vector2 pos, Vector2 size, Color col)
+        {
+            var obj = CreateUIObject(name, parent);
+            var rt = obj.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+            var img = obj.AddComponent<Image>();
+            img.sprite = ProceduralSprites.SolidWhite;
+            img.color = col;
+            img.raycastTarget = false;
+            return img;
         }
 
         private void ApplyVisorOpticsConfig()
@@ -1297,7 +1388,7 @@ namespace GTFO_2017OldHUD
                 }
                 if (_interactPromptObj != null && _interactPromptObj.activeSelf)
                     _interactPromptObj.SetActive(false);
-                RestoreAll3DSentryScreens();
+                HideAllWorldSentryHolos();
                 _cachedWorldCam = null;
                 _hasLastCamAngles = false;
                 return;
@@ -1316,7 +1407,7 @@ namespace GTFO_2017OldHUD
                 UpdateWarningPulse(dt);
                 UpdateCrosshairAndHitmarker(dt);
                 UpdateTeammateNameplates(localPlayer, worldCam);
-                UpdateAllSentries(localPlayer, worldCam);
+                UpdateAllSentries(localPlayer, worldCam, dt);
 
                 // Throttle 2017 Interaction Prompt to 20 Hz (cuts 8,800+ IL2CPP char marshaling calls/sec!)
                 _interactPromptTimer += dt;
@@ -2190,34 +2281,55 @@ namespace GTFO_2017OldHUD
             var sg = entry.Instance;
             if (sg == null) return 0;
 
-            float now = Time.unscaledTime;
             float ammoFloat = sg.Ammo;
-            if (entry.CachedBullets >= 0 && Mathf.Abs(ammoFloat - entry.LastAmmoFloat) < 0.0001f && now < entry.NextScreenReadTime)
+            if (ammoFloat <= 0.0001f || sg.m_ammoDepleatedWarning)
+            {
+                entry.LastAmmoFloat = ammoFloat;
+                entry.CachedBullets = 0;
+                return 0;
+            }
+
+            // Lock onto the turret's TRUE untagged base CostOfBullet (from its owner's AmmoStorage.ClassAmmo,
+            // or max observed sg.CostOfBullet) so Bio-Tracker target-tagging (CostOfBulletTagMulti) and
+            // RenderTexture screen sync lag NEVER make the bullet count jump up from e.g. 10 -> 20!
+            float cost = entry.BaseCostOfBullet;
+            if (cost <= 0.0001f)
+            {
+                try
+                {
+                    var bp = sg.m_belongsToBackpack;
+                    if (bp != null && bp.AmmoStorage != null && bp.AmmoStorage.ClassAmmo != null)
+                    {
+                        float bpCost = bp.AmmoStorage.ClassAmmo.CostOfBullet;
+                        if (bpCost > 0.0001f)
+                            cost = bpCost;
+                    }
+                }
+                catch { }
+
+                if (cost <= 0.0001f && sg.CostOfBullet > 0.0001f)
+                    cost = sg.CostOfBullet;
+
+                if (cost > 0.0001f)
+                    entry.BaseCostOfBullet = cost;
+            }
+            else if (sg.CostOfBullet > cost + 0.001f)
+            {
+                // If turret was first registered while aiming at a Bio-Tagged target (lower tagged cost),
+                // upgrade cleanly to the true untagged base CostOfBullet once observed!
+                cost = sg.CostOfBullet;
+                entry.BaseCostOfBullet = cost;
+            }
+
+            if (entry.CachedBullets >= 0 && Mathf.Abs(ammoFloat - entry.LastAmmoFloat) < 0.0001f)
                 return entry.CachedBullets;
 
             entry.LastAmmoFloat = ammoFloat;
-            entry.NextScreenReadTime = now + 0.12f;
-
-            try
-            {
-                var screen = sg.m_screen?.TryCast<SentryGunScreen>();
-                if (screen != null && screen.m_ammoText != null)
-                {
-                    string raw = screen.m_ammoText.text;
-                    if (!string.IsNullOrEmpty(raw) && TryParseFirstIntSkipTags(raw, out int parsed))
-                    {
-                        entry.CachedBullets = Mathf.Max(0, parsed);
-                        return entry.CachedBullets;
-                    }
-                }
-            }
-            catch { }
-
-            int fallback = sg.CostOfBullet > 0.0001f
-                ? Mathf.Max(0, Mathf.FloorToInt(ammoFloat / sg.CostOfBullet + 0.0001f))
+            int exact = cost > 0.0001f
+                ? Mathf.Max(0, Mathf.FloorToInt(ammoFloat / cost + 0.001f))
                 : Mathf.Max(0, Mathf.FloorToInt(ammoFloat));
-            entry.CachedBullets = fallback;
-            return fallback;
+            entry.CachedBullets = exact;
+            return exact;
         }
 
         private static bool TryParseFirstIntSkipTags(string s, out int value)
@@ -2251,13 +2363,12 @@ namespace GTFO_2017OldHUD
             return foundDigit;
         }
 
-        private void UpdateAllSentries(PlayerAgent localPlayer, Camera worldCam)
+        private void UpdateAllSentries(PlayerAgent localPlayer, Camera worldCam, float dt)
         {
             if (HudDataBridge.ActiveSentries.Count == 0)
             {
                 if (_sentryPanelObj.activeSelf) _sentryPanelObj.SetActive(false);
-                for (int i = 0; i < MaxWorldSentries; i++)
-                    if (_sentryHoloPool[i].Root.activeSelf) _sentryHoloPool[i].Root.SetActive(false);
+                HideAllWorldSentryHolos();
                 return;
             }
 
@@ -2317,12 +2428,11 @@ namespace GTFO_2017OldHUD
             if (_sentryPanelObj.activeSelf != anyActive)
                 _sentryPanelObj.SetActive(anyActive);
 
-            // Always keep legacy floating Canvas holo pool hidden (replaced by TRUE 3D physical SentryGunScreen!)
-            for (int i = 0; i < MaxWorldSentries; i++)
-                if (_sentryHoloPool[i].Root.activeSelf) _sentryHoloPool[i].Root.SetActive(false);
-
             if (!anyActive)
+            {
+                HideAllWorldSentryHolos();
                 return;
+            }
 
             int primaryIdx = 0;
             for (int i = 1; i < liveCount; i++)
@@ -2344,151 +2454,223 @@ namespace GTFO_2017OldHUD
             bool primaryFiring = !primaryEmpty && primaryInfo.IsFiring;
             bool primaryTarget = !primaryEmpty && !primaryFiring && primaryInfo.HasTarget;
 
-            string titleStr = liveCount > 1
-                ? $"SENTRY GUN STATUS [{liveCount} ACTIVE]"
-                : "SENTRY GUN STATUS";
-            SetTextIfChanged(_sentryTitleTxt, ref _lastSentryTitleTxt, titleStr);
-
-            // All 4 exact 2017 trailer statuses (1:04.8 yellow, 1:06.0 orange, 1:07.5 red firing, 1:12 crimson empty!)
-            string statusStr = primaryEmpty
-                ? "STATUS: <color=#EE3328>Out of ammo</color>"
-                : primaryFiring
-                    ? "STATUS: <color=#F23828>Firing at target</color>"
-                    : primaryTarget
-                        ? "STATUS: <color=#EB7A28>Target Aquired</color>"
-                        : "STATUS: <color=#EBE034>Scanning for target</color>";
-            SetTextIfChanged(_sentryStatusTxt, ref _lastSentryStatusTxt, statusStr);
-
-            string ammoStr = $"AMMUNITION: {primaryBullets}";
-            SetTextIfChanged(_sentryAmmoTxt, ref _lastSentryAmmoTxt, ammoStr);
-
-            // TRUE 3D World-Space 2017 Turret Screen: directly styles each Sentry Gun's physical
-            // SentryGunScreen.m_ammoText into the clean oversized glowing white 2017 readout (1:02.6 look!)
-            // with ZERO floating HDR fog box and native GPU 3D depth-buffer wall occlusion!
-            bool style3DScreen = Plugin.CfgShowWorldSentryAmmo.Value;
-            for (int i = 0; i < liveCount; i++)
-            {
-                var info = _liveSentriesBuf[i];
-                int bullets = GetExactSentryBulletsCached(info.Entry);
-                bool isEmpty = bullets <= 0 || info.Sg.m_ammoDepleatedWarning;
-                ApplyOrRestore3DSentryScreen(info.Entry, style3DScreen, bullets, isEmpty);
-            }
-        }
-
-        private static void RestoreAll3DSentryScreens()
-        {
-            if (HudDataBridge.ActiveSentries.Count == 0) return;
-            foreach (var kv in HudDataBridge.ActiveSentries)
-            {
-                var entry = kv.Value;
-                if (entry != null && entry.ScreenStyled2017)
-                    ApplyOrRestore3DSentryScreen(entry, false, 0, false);
-            }
-        }
-
-        private static void ApplyOrRestore3DSentryScreen(HudDataBridge.TrackedSentry entry, bool enable2017, int bullets, bool isEmpty)
-        {
-            var sg = entry?.Instance;
-            if (sg == null) return;
+            // Auto-localize SENTRY GUN STATUS to match GTFO's current client language (Traditional / Simplified Chinese vs English!)
+            // Low-HP WARNING lamp remains authentic 2017 English!
+            Localization.Language lang = Localization.Language.English;
             try
             {
-                var screen = sg.m_screen?.TryCast<SentryGunScreen>();
-                var tmp = screen?.m_ammoText;
-                if (tmp == null) return;
+                var locSvc = Localization.Text.TextLocalizationService;
+                if (locSvc != null)
+                    lang = locSvc.CurrentLanguage;
+            }
+            catch { }
 
-                if (!entry.ScreenCapturedOrig)
-                {
-                    entry.ScreenCapturedOrig = true;
-                    entry.OrigLocalPos = tmp.transform.localPosition;
-                    entry.OrigLocalScale = tmp.transform.localScale;
-                    entry.OrigFontSize = tmp.fontSize;
-                    entry.OrigCharSpacing = tmp.characterSpacing;
-                    entry.OrigAlignment = tmp.alignment;
-                    entry.OrigFontStyle = tmp.fontStyle;
-                }
+            string titleStr;
+            string statusStr;
+            string ammoStr;
+            if (lang == Localization.Language.Chinese_Traditional)
+            {
+                titleStr = liveCount > 1 ? $"自動砲台狀態 [{liveCount} 座運作中]" : "自動砲台狀態";
+                statusStr = primaryEmpty
+                    ? "狀態：<color=#EE3328>彈藥耗盡</color>"
+                    : primaryFiring
+                        ? "狀態：<color=#F23828>正在向目標開火</color>"
+                        : primaryTarget
+                            ? "狀態：<color=#EB7A28>已鎖定目標</color>"
+                            : "狀態：<color=#EBE034>正在掃描目標</color>";
+                ammoStr = $"剩餘彈藥：{primaryBullets}";
+            }
+            else if (lang == Localization.Language.Chinese_Simplified)
+            {
+                titleStr = liveCount > 1 ? $"自动炮台状态 [{liveCount} 座运行中]" : "自动炮台状态";
+                statusStr = primaryEmpty
+                    ? "状态：<color=#EE3328>弹药耗尽</color>"
+                    : primaryFiring
+                        ? "状态：<color=#F23828>正在向目标开火</color>"
+                        : primaryTarget
+                            ? "状态：<color=#EB7A28>已锁定目标</color>"
+                            : "状态：<color=#EBE034>正在扫描目标</color>";
+                ammoStr = $"剩余弹药：{primaryBullets}";
+            }
+            else
+            {
+                titleStr = liveCount > 1
+                    ? $"SENTRY GUN STATUS [{liveCount} ACTIVE]"
+                    : "SENTRY GUN STATUS";
+                statusStr = primaryEmpty
+                    ? "STATUS: <color=#EE3328>Out of ammo</color>"
+                    : primaryFiring
+                        ? "STATUS: <color=#F23828>Firing at target</color>"
+                        : primaryTarget
+                            ? "STATUS: <color=#EB7A28>Target Aquired</color>"
+                            : "STATUS: <color=#EBE034>Scanning for target</color>";
+                ammoStr = $"AMMUNITION: {primaryBullets}";
+            }
 
-                if (enable2017)
+            SetTextIfChanged(_sentryTitleTxt, ref _lastSentryTitleTxt, titleStr);
+            SetTextIfChanged(_sentryStatusTxt, ref _lastSentryStatusTxt, statusStr);
+            SetTextIfChanged(_sentryAmmoTxt, ref _lastSentryAmmoTxt, ammoStr);
+
+            // ZERO-BLUR 3D DUAL-PLANE HOLOGRAPHIC SENTRY DISPLAYS (rendered via post-process-free 3D _visorCam!)
+            bool showHolo = Plugin.CfgShowWorldSentryAmmo.Value && worldCam != null;
+            int usedHolos = 0;
+            if (showHolo)
+            {
+                Vector3 camPos = worldCam.transform.position;
+                float now = Time.unscaledTime;
+
+                for (int i = 0; i < liveCount && usedHolos < MaxWorldSentries; i++)
                 {
-                    if (!entry.ScreenStyled2017)
+                    var info = _liveSentriesBuf[i];
+                    var sg = info.Sg;
+                    if (sg == null) continue;
+
+                    Vector3 basePos = sg.transform.position;
+                    Vector3 headPos = basePos + Vector3.up * 0.62f;
+                    float dist = Vector3.Distance(camPos, headPos);
+                    if (dist < 0.45f || dist > 50f)
+                        continue;
+
+                    // Lift cleanly above the vanilla green distance diamond at 6m-35m
+                    float distLift = Mathf.Clamp((dist - 1.5f) * 0.032f, 0f, 0.72f);
+                    Vector3 holoWorldPos = basePos + Vector3.up * (0.98f + distLift);
+                    Vector3 vp = worldCam.WorldToViewportPoint(holoWorldPos);
+                    if (vp.z <= 0.35f || vp.x < 0.03f || vp.x > 0.97f || vp.y < 0.04f || vp.y > 0.96f)
+                        continue;
+
+                    // Lightweight 12 Hz wall occlusion check (zero lag, hides cleanly behind walls/doors/pillars!)
+                    if (now >= info.Entry.NextOcclusionCheckTime)
                     {
-                        entry.ScreenStyled2017 = true;
-                        tmp.enableAutoSizing = false;
-                        tmp.enableWordWrapping = false;
-                        tmp.overflowMode = TextOverflowModes.Overflow;
-                        tmp.alignment = TextAlignmentOptions.Center;
-                        tmp.fontStyle = FontStyles.Bold;
-                        tmp.fontSize = Mathf.Max(entry.OrigFontSize * 1.72f, 0.05f);
-                        tmp.characterSpacing = 5.0f;
-                        tmp.transform.localScale = new Vector3(entry.OrigLocalScale.x * 1.10f, entry.OrigLocalScale.y, entry.OrigLocalScale.z);
-
-                        // World-space scale-invariant offsets so this works identically regardless of turret prefab lossyScale!
-                        float parentScaleZ = tmp.transform.parent != null
-                            ? Mathf.Max(0.0001f, Mathf.Abs(tmp.transform.parent.lossyScale.z))
-                            : 1f;
-                        // Nudge 5mm forward toward the viewer off the vanilla LCD screen face
-                        tmp.transform.localPosition = entry.OrigLocalPos - (tmp.transform.localRotation * Vector3.forward) * (0.005f / parentScaleZ);
-
-                        float scaleX = Mathf.Max(0.0001f, Mathf.Abs(tmp.transform.lossyScale.x));
-                        float scaleY = Mathf.Max(0.0001f, Mathf.Abs(tmp.transform.lossyScale.y));
-                        float scaleZ = Mathf.Max(0.0001f, Mathf.Abs(tmp.transform.lossyScale.z));
-
-                        // Create clean matte charcoal-gunmetal 3D screen plate 1.5mm behind the white digits (exact 1:02.6 look!)
-                        if (entry.BackingPlateObj == null || entry.BackingPlateObj.WasCollected)
+                        info.Entry.NextOcclusionCheckTime = now + 0.08f;
+                        try
                         {
-                            var plate = new GameObject("OldHUD2017_SentryScreenPlate");
-                            plate.layer = tmp.gameObject.layer;
-                            plate.transform.SetParent(tmp.transform, false);
-                            plate.transform.localPosition = new Vector3(0f, 0f, 0.0015f / scaleZ);
-                            plate.transform.localRotation = Quaternion.identity;
-
-                            var sr = plate.AddComponent<SpriteRenderer>();
-                            sr.sprite = ProceduralSprites.SolidWhite;
-                            sr.color = new Color(0.024f, 0.028f, 0.032f, 0.98f);
-                            sr.sortingOrder = -1;
-
-                            // Size plate cleanly in world meters (~13.5cm x 8.8cm) to cover the physical turret LCD behind the white digits
-                            var rect = tmp.rectTransform.rect;
-                            float sprW = Mathf.Max(0.001f, sr.sprite.bounds.size.x);
-                            float sprH = Mathf.Max(0.001f, sr.sprite.bounds.size.y);
-                            float desiredWorldW = Mathf.Max(0.135f, Mathf.Abs(rect.width) * scaleX * 1.40f);
-                            float desiredWorldH = Mathf.Max(0.088f, Mathf.Abs(rect.height) * scaleY * 1.40f);
-                            plate.transform.localScale = new Vector3(
-                                (desiredWorldW / scaleX) / sprW,
-                                (desiredWorldH / scaleY) / sprH,
-                                1f);
-                            entry.BackingPlateObj = plate;
+                            info.Entry.CachedOccluded = Physics.Linecast(camPos, headPos, LayerManager.MASK_WORLD);
                         }
-                        else if (!entry.BackingPlateObj.activeSelf)
+                        catch
                         {
-                            entry.BackingPlateObj.SetActive(true);
+                            info.Entry.CachedOccluded = false;
                         }
                     }
 
-                    // Keep text strictly clean 2017 white integer (no multi-line % clutter) & crisp glowing white (red when empty!)
-                    string wantText = bullets.ToString();
-                    if (!string.Equals(tmp.text, wantText, StringComparison.Ordinal))
-                        tmp.text = wantText;
+                    if (info.Entry.CachedOccluded)
+                        continue;
 
-                    Color wantCol = isEmpty
-                        ? new Color(1.0f, 0.22f, 0.16f, 1.0f)
-                        : new Color(0.96f, 0.99f, 1.0f, 1.0f);
-                    if (Mathf.Abs(tmp.color.r - wantCol.r) > 0.02f || Mathf.Abs(tmp.color.g - wantCol.g) > 0.02f || Mathf.Abs(tmp.color.b - wantCol.b) > 0.02f)
-                        tmp.color = wantCol;
-                }
-                else if (entry.ScreenStyled2017)
-                {
-                    entry.ScreenStyled2017 = false;
-                    tmp.transform.localPosition = entry.OrigLocalPos;
-                    tmp.transform.localScale = entry.OrigLocalScale;
-                    tmp.fontSize = entry.OrigFontSize;
-                    tmp.characterSpacing = entry.OrigCharSpacing;
-                    tmp.alignment = entry.OrigAlignment;
-                    tmp.fontStyle = entry.OrigFontStyle;
-                    if (entry.BackingPlateObj != null && !entry.BackingPlateObj.WasCollected)
-                        entry.BackingPlateObj.SetActive(false);
+                    var ui = _sentryHoloPool[usedHolos];
+                    usedHolos++;
+
+                    if (!ui.Root.activeSelf)
+                        ui.Root.SetActive(true);
+
+                    // Instant razor-sharp screen-projected anchor inside our 3D perspective _visorCam (ZERO motion blur / TAA smear!)
+                    ui.Rect.anchoredPosition = new Vector2(
+                        (vp.x - 0.5f) * 1920f,
+                        (vp.y - 0.5f) * 1080f);
+
+                    // Instant 3D perspective tilt matching viewing angle + subtle 7° tactical cant (real front/back Z parallax!)
+                    float yawTilt = Mathf.Clamp((vp.x - 0.5f) * -32f + 7f, -22f, 22f);
+                    float pitchTilt = Mathf.Clamp((vp.y - 0.5f) * 20f, -14f, 14f);
+                    ui.Rect.localEulerAngles = new Vector3(pitchTilt, yawTilt, 0f);
+
+                    // Crisp readable scale from 1m close-up to 40m long-range (never tiny, never bloated!)
+                    float scale = Mathf.Clamp(1.06f - dist * 0.014f, 0.62f, 1.04f);
+                    ui.Rect.localScale = new Vector3(scale, scale, scale);
+
+                    // Smooth long-range fade between 40m and 50m
+                    float alpha = dist > 40f ? Mathf.Clamp01(1f - (dist - 40f) / 10f) : 1f;
+                    if (Mathf.Abs(alpha - ui.LastAlpha) > 0.03f)
+                    {
+                        ui.LastAlpha = alpha;
+                        ui.Group.alpha = alpha;
+                    }
+
+                    int bullets = GetExactSentryBulletsCached(info.Entry);
+                    if (bullets > info.Entry.MaxBulletsSeen)
+                        info.Entry.MaxBulletsSeen = bullets;
+
+                    string bStr = bullets.ToString();
+                    if (!string.Equals(ui.LastAmmoStr, bStr, StringComparison.Ordinal))
+                    {
+                        ui.LastAmmoStr = bStr;
+                        ui.AmmoTxt.text = bStr;
+                        ui.ShadowTxt.text = bStr;
+                        ui.EchoTxt.text = bStr;
+                    }
+
+                    float ammoRel = info.Entry.MaxBulletsSeen > 0
+                        ? Mathf.Clamp01((float)bullets / info.Entry.MaxBulletsSeen)
+                        : (bullets > 0 ? 1f : 0f);
+                    try
+                    {
+                        if (sg.AmmoMaxCap > 0.001f)
+                            ammoRel = Mathf.Clamp01(sg.Ammo / sg.AmmoMaxCap);
+                    }
+                    catch { }
+
+                    if (Mathf.Abs(ammoRel - ui.LastAmmoRel) > 0.01f)
+                    {
+                        ui.LastAmmoRel = ammoRel;
+                        ui.BarFillImg.fillAmount = ammoRel;
+                    }
+
+                    bool isEmpty = bullets <= 0 || sg.m_ammoDepleatedWarning;
+                    int statusState = isEmpty ? 3 : (info.IsFiring ? 2 : (info.HasTarget ? 1 : 0));
+                    if (statusState != ui.LastStatusState)
+                    {
+                        ui.LastStatusState = statusState;
+                        Color frontCol, echoCol, barCol, brCol;
+                        switch (statusState)
+                        {
+                            case 3: // Out of ammo
+                                frontCol = new Color(1.0f, 0.24f, 0.18f, 0.98f);
+                                echoCol = new Color(1.0f, 0.14f, 0.10f, 0.34f);
+                                barCol = new Color(0.96f, 0.20f, 0.14f, 0.92f);
+                                brCol = new Color(1.0f, 0.28f, 0.22f, 0.50f);
+                                break;
+                            case 2: // Firing at target
+                                frontCol = new Color(1.0f, 0.95f, 0.92f, 0.98f);
+                                echoCol = new Color(1.0f, 0.34f, 0.18f, 0.30f);
+                                barCol = new Color(0.98f, 0.28f, 0.18f, 0.94f);
+                                brCol = new Color(1.0f, 0.42f, 0.26f, 0.48f);
+                                break;
+                            case 1: // Target acquired
+                                frontCol = new Color(0.98f, 0.96f, 0.90f, 0.98f);
+                                echoCol = new Color(0.96f, 0.62f, 0.22f, 0.28f);
+                                barCol = new Color(0.94f, 0.56f, 0.18f, 0.92f);
+                                brCol = new Color(0.95f, 0.68f, 0.34f, 0.44f);
+                                break;
+                            default: // Scanning for target
+                                frontCol = new Color(0.95f, 0.99f, 1.0f, 0.98f);
+                                echoCol = new Color(0.50f, 0.82f, 1.0f, 0.24f);
+                                barCol = new Color(0.92f, 0.90f, 0.36f, 0.90f);
+                                brCol = new Color(0.80f, 0.92f, 0.98f, 0.42f);
+                                break;
+                        }
+
+                        ui.AmmoTxt.color = frontCol;
+                        ui.EchoTxt.color = echoCol;
+                        ui.BarFillImg.color = barCol;
+                        ui.TetherImg.color = brCol;
+                        for (int b = 0; b < ui.Brackets.Length; b++)
+                            ui.Brackets[b].color = brCol;
+                    }
                 }
             }
-            catch { }
+
+            for (int j = usedHolos; j < MaxWorldSentries; j++)
+            {
+                if (_sentryHoloPool[j].Root.activeSelf)
+                    _sentryHoloPool[j].Root.SetActive(false);
+            }
+        }
+
+        private void HideAllWorldSentryHolos()
+        {
+            for (int i = 0; i < MaxWorldSentries; i++)
+            {
+                var h = _sentryHoloPool[i];
+                if (h != null && h.Root != null && h.Root.activeSelf)
+                    h.Root.SetActive(false);
+            }
         }
 
         private void UpdateSquadCards(PlayerAgent localPlayer)
