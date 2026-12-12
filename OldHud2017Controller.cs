@@ -473,7 +473,7 @@ namespace GTFO_2017OldHUD
             SetLayerRecursive(canvasObj, VisorLayer);
             ApplyRenderModeAndCurvature();
 
-            Plugin.Logger.LogInfo("GTFO 2017HUD v1.0.2 (Zero-Blur 3D Dual-Plane Sentry Holograms + Localized Status + Full 2017 Prototype HUD) built successfully.");
+            Plugin.Logger.LogInfo("GTFO 2017HUD v1.0.2 built successfully.");
         }
 
         // =====================================================================

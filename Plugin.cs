@@ -63,13 +63,13 @@ namespace GTFO_2017OldHUD
             CfgInactiveSlotShowDuration = Config.Bind("Visuals", "InactiveSlotShowDuration", 2.6f,
                 "How many seconds inactive loadout slots stay visible after switching weapons or deploying a tool.");
             CfgShowWorldSentryAmmo = Config.Bind("Visuals", "ShowWorldSentryAmmo", true,
-                "Mount a true 3D World-Space glowing white ammo display directly onto each deployed Sentry Gun's turret head (1:02 trailer look).");
+                "Show floating ammo readouts above deployed class tools.");
             CfgEnable2017Crosshair = Config.Bind("Visuals", "Enable2017Crosshair", true,
                 "Replace vanilla circle crosshair with the 2017 thin 4-tick cross reticle and crimson diagonal X hitmarker (1:12 trailer look).");
             CfgEnable2017Nameplates = Config.Bind("Visuals", "Enable2017Nameplates", true,
                 "Replace vanilla teammate markers with 2017 minimal clean white floating names and glowing dot (0:24 / 0:52 trailer look).");
             CfgEnable2017InteractPrompt = Config.Bind("Visuals", "Enable2017InteractPrompt", true,
-                "Replace vanilla interaction prompt with the 2017 sleek left-aligned scanline bar (1:02 PLACE SENTRY GUN / HOLD 'E' look).");
+                "Replace vanilla interaction prompt with the 2017 sleek left-aligned scanline bar (HOLD 'E' trailer look).");
             CfgEnableVisorOptics = Config.Bind("Visuals", "EnableVisorOptics", true,
                 "Enable subtle curved helmet-visor corner vignette and micro-scanline glass optics overlay.");
             CfgVisorOpticsIntensity = Config.Bind("Visuals", "VisorOpticsIntensity", 0.72f,
