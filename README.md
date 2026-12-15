@@ -1,9 +1,20 @@
-# GTFO 2017HUD (`GTFO_2017HUD`)
+# GTFO 2017HUD (`GTFO_2017HUD`) — 2017 Trailer Curved Visor HUD Mod
 
-> **Official Website, Direct `.zip` Downloads & Feedback:** https://gtfomod-ctyg.soulnotes.workers.dev    
-> **Bug Reports & Suggestions:** https://gtfomod-ctyg.soulnotes.workers.dev/#feedback
+[![GTFO BepInEx 6 IL2CPP](https://img.shields.io/badge/GTFO-BepInEx%206%20IL2CPP-ea3b28?style=for-the-badge)](https://gtfomod-ctyg.soulnotes.workers.dev/2017-hud)
+[![Direct Download](https://img.shields.io/badge/Direct%20Download-v1.0.2%20(.zip)-3ed5e8?style=for-the-badge)](https://gtfomod-ctyg.soulnotes.workers.dev/downloads/GTFO_2017HUD-1.0.2.zip)
+[![License: MIT](https://img.shields.io/badge/License-MIT-45d18f?style=for-the-badge)](LICENSE)
 
-Faithfully restores the iconic curved-visor prototype HUD from the **GTFO World Premiere Gameplay Trailer (The Game Awards 2017)** directly inside GTFO as a lightweight, zero-lag client-side BepInEx 6 (IL2CPP) mod.
+> **Dedicated Mod Page & Direct `.zip` Download:** https://gtfomod-ctyg.soulnotes.workers.dev/2017-hud  
+> **Official CTYG GTFO Mods Website (L4D2HUD / 2017HUD / 5 QoL Mods / Coming Soon HoloHUD):** https://gtfomod-ctyg.soulnotes.workers.dev  
+> **Bug Reports & Feedback (No Login Required):** https://gtfomod-ctyg.soulnotes.workers.dev/#feedback
+
+Faithfully restores the iconic curved-visor prototype HUD from the **GTFO World Premiere Gameplay Trailer (The Game Awards 2017)** directly inside GTFO as a lightweight, zero-lag client-side BepInEx 6 (IL2CPP) mod — 100% compatible with **DLSS, FSR, and ForgeFrameGen**.
+
+## More Free GTFO Mods by CTYG
+- **[CTYG L4D2HUD v1.0.0](https://gtfomod-ctyg.soulnotes.workers.dev/l4d2-hud)** — Classic **Left 4 Dead 2** survivor combat HUD for GTFO (`F9` trilingual live settings)
+- **[GTFO QoL Mods Suite (5 Zero-Dependency Mods)](https://gtfomod-ctyg.soulnotes.workers.dev/qol-mods)** — `TacticalPlacementGuide`, `CleanSentryPlacement`, `CleanPingEverything`, `CleanResourceMarker`, `CursorReconnectFix`
+- **[WARDEN HOLO HUD (Coming Soon)](https://gtfomod-ctyg.soulnotes.workers.dev/warden-holohud)** — Next-gen Holographic HUD, 3D Map & Minimap (13 live previews)
+- **[HoloBotCommand (Coming Soon)](https://gtfomod-ctyg.soulnotes.workers.dev/holo-bot-command)** — Veteran Bot AI & 4-Gesture Tactical Command Suite
 
 ## In-Game Screenshots
 
